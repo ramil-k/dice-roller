@@ -123,11 +123,8 @@ const MAT_ICON = `
 
 // The face-on d20 from roll-dice.js.
 const DIE_ICON = `
-  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none"
-       stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
-    <path d="M12 2.2 21.5 7.6v8.8L12 21.8 2.5 16.4V7.6z"/>
-    <path d="M6.7 9 12 15.5 17.3 9z"/>
-    <path d="M12 2.2 6.7 9 2.5 7.6M12 2.2 17.3 9l4.2-1.4M6.7 9 2.5 16.4 12 21.8l9.5-5.4L17.3 9M12 15.5V21.8"/>
+  <svg class="icon" viewBox="2 2 92 92" aria-hidden="true" fill="currentColor">
+    <path fill-rule="evenodd" d="M65.8,37.6 48,59.5 30.2,37.6ZM65.9,34.4 30.1,34.4 48,11.4ZM26.2,34.1 13.9,30 41.8,14.2ZM82.1,30 69.8,34.1 54.2,14.2ZM24.4,36.9 11.6,59.5 11.6,32.6ZM84.4,59.5 71.6,36.9 84.4,32.6ZM46.4,62.6 46.4,84.5 12.2,65 27,38.8ZM83.8,65 49.6,84.5 49.6,62.6 69,38.8Z"/>
   </svg>
 `;
 

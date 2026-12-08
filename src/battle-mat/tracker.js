@@ -223,8 +223,9 @@ const PANEL_CSS = `
 const KIND_COLOR = { player: '#4a9e6f', monster: '#cf5a5a' };
 
 // external-link glyph for the creature-page anchor (rows here, the token
-// card in overlay.js)
-export const LINK_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M11 6H5v13h13v-6"/></svg>`;
+// card in overlay.js): Chikin's 360-symbols/arrows/up-right (checked in under
+// public/365/)
+export const LINK_ICON = `<svg viewBox="39 71 72 72" aria-hidden="true" fill="currentColor"><path fill-rule="evenodd" d="M96.21,95.36,52,142.36,39.39,129.78,85.17,85.11l-27.85,3L57,71.84l50.39,1,3.24,52-16.28.36Z"/></svg>`;
 
 export const DEFAULT_LABELS = {
   title: 'Initiative',

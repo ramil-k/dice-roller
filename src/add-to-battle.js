@@ -119,12 +119,10 @@ const CSS = `
   :host([compact]) button.flash { color: var(--bm-atb-accent); }
 `;
 
-// Crossed sword, stroke style (matches the package's hand-drawn icon set).
+// Sword — Sergey Chikin's 170-weapon/sword2 glyph (checked in under public/365/).
 const SWORD_ICON = `
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
-       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <path d="M6.2 17.8 17 4.5l2.5-.9-.9 2.5L5.3 16.9"/>
-    <path d="M4.6 15.4 8.6 19.4M3.5 20.5l2.6-2.6"/>
+  <svg viewBox="50 46 50 112" fill="currentColor" aria-hidden="true">
+    <path fill-rule="evenodd" d="M82.8,129.77,81,147.27l2.84.9c.31,11.64-16.64,12.08-16.95.26l3-1-2-17.22L51.1,124.44l-.37-5.09,48.54-.29-.93,5.75ZM75.86,59l-2.93-.38-.73,55.61-10.26.45V99l3.89-5.78-3.89-3.6V60L74.39,46.6,87.06,59.39l.15,7.51-4.28,3.77L87.38,75l.4,19.9L83.37,102,88,108.15l.11,5.37-10.1.45Z"/>
   </svg>
 `;
 
