@@ -164,6 +164,7 @@ const SCREEN_LABELS = {
   terrain: 'Terrain',
   terrainBrush: 'Terrain brush',
   terrainErase: 'Erase terrain',
+  terrainRect: 'Fill rectangle',
   brush: 'Brush size',
   strokeWidth: 'Line width',
   sizeThin: 'Thin',
@@ -196,7 +197,7 @@ const STROKE_WIDTHS = [
   { value: 3, label: 'sizeMedium' },
   { value: 6, label: 'sizeThick' },
 ];
-const BRUSH_SIZES = [1, 2, 3];
+const BRUSH_SIZES = [1, 2, 3, 5, 8];
 
 // the toolbar column; the drawing tools live on the draw shelf
 const TOOLS = [
@@ -211,7 +212,7 @@ const DRAW_SHELF_TOOLS = [
   { id: 'rect', label: 'Rectangle' },
   { id: 'ellipse', label: 'Ellipse' },
 ];
-const SHELF_OF_TOOL = { pen: 'draw', line: 'draw', rect: 'draw', ellipse: 'draw', terrain: 'terrain', 'terrain-erase': 'terrain' };
+const SHELF_OF_TOOL = { pen: 'draw', line: 'draw', rect: 'draw', ellipse: 'draw', terrain: 'terrain', 'terrain-erase': 'terrain', 'terrain-rect': 'terrain' };
 
 // The six JSON Canvas preset colors double as the pen palette, so exported
 // drawings keep first-class spec colors.
@@ -371,7 +372,7 @@ ${Object.entries(MATERIAL_COLORS).map(([id, c]) => `    --bm-mat-${id}: ${c};`).
   .mat[data-tool="pen"], .mat[data-tool="line"], .mat[data-tool="rect"],
   .mat[data-tool="ellipse"], .mat[data-tool="ruler"] { cursor: crosshair; }
   .mat[data-tool="eraser"] { cursor: cell; }
-  .mat[data-tool="terrain"], .mat[data-tool="terrain-erase"] { cursor: crosshair; }
+  .mat[data-tool="terrain"], .mat[data-tool="terrain-erase"], .mat[data-tool="terrain-rect"] { cursor: crosshair; }
   .mat[data-mode="placing"] { cursor: copy; }
   /* painted terrain: never a hit target (its own tools paint and erase it) */
   .layer-terrain { pointer-events: none; }
@@ -1525,8 +1526,9 @@ class BattleMatOverlay {
       b.addEventListener('click', () => {
         this.material = id;
         for (const [m, mb] of this._materialButtons) mb.setAttribute('aria-pressed', String(m === id));
-        // picking a material while erasing means "paint with this"
-        if (this.tool !== 'terrain') this._setTool('terrain');
+        // picking a material while erasing (or off the shelf) means "paint
+        // with this" - with the brush, or the rectangle if that is armed
+        if (this.tool !== 'terrain' && this.tool !== 'terrain-rect') this._setTool('terrain');
       });
       this._materialButtons.set(id, b);
       materials.appendChild(b);
@@ -1536,7 +1538,7 @@ class BattleMatOverlay {
 
     shelf.appendChild(this._buildSizeGroup({
       label: L.brush,
-      items: BRUSH_SIZES.map((n, i) => ({ value: n, label: `${L.brush}: ${n}`, dot: 0.4 + i * 0.3 })),
+      items: BRUSH_SIZES.map((n, i) => ({ value: n, label: `${L.brush}: ${n}`, dot: 0.35 + i * 0.22 })),
       get: () => this.brush,
       set: (v) => {
         this.brush = v;
@@ -1544,6 +1546,7 @@ class BattleMatOverlay {
     }));
     shelf.appendChild(el('div', 'divider'));
     shelf.appendChild(this._toolButton('terrain', L.terrainBrush));
+    shelf.appendChild(this._toolButton('terrain-rect', L.terrainRect));
     shelf.appendChild(this._toolButton('terrain-erase', L.terrainErase));
     return shelf;
   }

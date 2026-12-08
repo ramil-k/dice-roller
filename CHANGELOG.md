@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Battle map: **bigger terrain brushes and a rectangle fill.** The brush
+  now comes in 1, 2, 3, 5 and 8 cells. A new tool on the terrain shelf,
+  **Fill rectangle** (`label-terrainrect`), fills every cell of a dragged
+  frame on release; with wall or door it outlines the frame in walls. The
+  right button erases the frame, Escape cancels it, one frame is one undo
+  step (at most 64 cells per side).
+
 - Sync rooms: **resuming no longer rolls the room back.** The resume merge
   diffed the local encounter against the room's *current* state, so a
   device that had been away (a player's phone, a second laptop) pushed its

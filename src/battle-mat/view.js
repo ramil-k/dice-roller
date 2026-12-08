@@ -258,11 +258,12 @@ export function updateTerrainEl(refs, doc, id, grid) {
 }
 
 // Brush footprint under the pointer (cells, or the edge a wall stroke would
-// land on) in the preview layer.
-export function showBrush(refs, { cells, edge }, grid) {
+// land on, or the edges a wall rectangle would outline) in the preview layer.
+export function showBrush(refs, { cells, edge, edges }, grid) {
+  const lines = edges ?? (edge ? [edge] : null);
   let d = '';
   if (cells) d = cellsPathD(cells, grid);
-  else if (edge) d = edgesPathD([edge], grid);
+  else if (lines) d = edgesPathD(lines, grid);
   let p = refs.preview.querySelector('.brush-preview');
   if (!p) {
     p = svgEl('path', { class: 'brush-preview' });
@@ -270,7 +271,7 @@ export function showBrush(refs, { cells, edge }, grid) {
   }
   p.setAttribute('d', d);
   p.setAttribute('data-shape', cells ? 'cells' : 'edge');
-  p.style.strokeWidth = edge ? grid.cellSize * 0.16 : '';
+  p.style.strokeWidth = lines ? grid.cellSize * 0.16 : '';
 }
 
 export function hideBrush(refs) {

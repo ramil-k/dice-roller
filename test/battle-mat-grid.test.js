@@ -9,6 +9,9 @@ import {
   MIN_CELL,
   MAX_CELL,
   brushCells,
+  rectCells,
+  rectEdges,
+  RECT_MAX,
   nearestEdge,
   edgeSegment,
   EDGE_SNAP,
@@ -129,6 +132,17 @@ describe('brushCells', () => {
     expect(brushCells(130, 120, 2, grid())).toEqual([[1, 1], [2, 1], [1, 2], [2, 2]]);
   });
 
+  it('large sizes: 5 centers on the pointer cell, 8 on the intersection', () => {
+    const five = brushCells(70, 70, 5, grid());
+    expect(five).toHaveLength(25);
+    expect(five[0]).toEqual([-1, -1]);
+    expect(five[24]).toEqual([3, 3]);
+    const eight = brushCells(130, 120, 8, grid());
+    expect(eight).toHaveLength(64);
+    expect(eight[0]).toEqual([-2, -2]);
+    expect(eight[63]).toEqual([5, 5]);
+  });
+
   it('honors offsets and negatives', () => {
     expect(brushCells(-1, -1, 1, grid())).toEqual([[-1, -1]]);
     expect(brushCells(70, 10, 1, grid({ offsetX: 8, offsetY: 12 }))).toEqual([[0, -1]]);
@@ -167,5 +181,37 @@ describe('edgeSegment', () => {
   it('maps edge keys to world segments', () => {
     expect(edgeSegment([1, 2, 'n'], grid())).toEqual({ x1: 64, y1: 128, x2: 128, y2: 128 });
     expect(edgeSegment([1, 2, 'w'], grid({ offsetX: 4, offsetY: 6 }))).toEqual({ x1: 68, y1: 134, x2: 68, y2: 198 });
+  });
+});
+
+describe('rectangle fill', () => {
+  it('covers every cell between the two corners, whichever comes first', () => {
+    const cells = [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1]];
+    expect(rectCells([0, 0], [2, 1])).toEqual(cells);
+    expect(rectCells([2, 1], [0, 0])).toEqual(cells);
+    expect(rectCells([2, 0], [0, 1])).toEqual(cells);
+  });
+
+  it('a click without a drag is one cell', () => {
+    expect(rectCells([-3, 4], [-3, 4])).toEqual([[-3, 4]]);
+    expect(rectEdges([-3, 4], [-3, 4]).sort()).toEqual([[-3, 4, 'n'], [-3, 5, 'n'], [-3, 4, 'w'], [-2, 4, 'w']].sort());
+  });
+
+  it('outlines the rectangle with edges', () => {
+    const edges = rectEdges([3, 2], [1, 1]); // cols 1..3, rows 1..2
+    expect(edges).toHaveLength(2 * 3 + 2 * 2);
+    expect(edges).toContainEqual([1, 1, 'n']);
+    expect(edges).toContainEqual([3, 3, 'n']); // bottom of row 2
+    expect(edges).toContainEqual([1, 2, 'w']);
+    expect(edges).toContainEqual([4, 1, 'w']); // right of col 3
+    expect(edges).not.toContainEqual([2, 2, 'n']); // nothing inside
+  });
+
+  it(`stops at ${RECT_MAX} cells per side from the start corner`, () => {
+    const cells = rectCells([0, 0], [500, -500]);
+    expect(cells).toHaveLength(RECT_MAX * RECT_MAX);
+    expect(cells[0]).toEqual([0, -(RECT_MAX - 1)]);
+    expect(cells.at(-1)).toEqual([RECT_MAX - 1, 0]);
+    expect(rectEdges([0, 0], [500, 0])).toHaveLength(2 * RECT_MAX + 2);
   });
 });

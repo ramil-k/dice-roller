@@ -240,7 +240,7 @@ token when it is placed and surface in the initiative tracker.
   re-selects its last tool; closing it while one of its tools is active falls
   back to Select.
 - **Terrain shelf** (hill button, `label-terrain`) — paints the ground by
-  grid cells. Pick a material, a brush of 1, 2 or 3 cells (`label-brush`)
+  grid cells. Pick a material, a brush of 1, 2, 3, 5 or 8 cells (`label-brush`)
   and sweep over the map with the brush tool (`label-terrainbrush`); the brush footprint follows the pointer. Fill
   materials (stone floor, grass, trees, water, dirt, sand, road, rock,
   swamp, ice and snow, lava, pit) replace each other cell by cell; the
@@ -250,6 +250,12 @@ token when it is placed and surface in the initiative tracker.
   is drawn); a door placed on a wall replaces that segment. The **terrain
   eraser** (`label-terrainerase`) clears every fill, overlay and wall under
   the brush; the right mouse button does the same while the brush is active.
+  The **rectangle fill** (`label-terrainrect`) paints a whole area at once:
+  drag a frame from one cell to another and on release every cell inside
+  takes the material - or, with wall or door picked, the frame's outline
+  becomes walls (a room in one drag). The right mouse button erases the
+  frame instead; Escape drops it. One frame is one undo step, at most 64
+  cells per side.
   Terrain always paints above attached images and below the ink and the
   tokens, and it never gets selected, dragged or hit by the stroke eraser.
   Material colors are `--bm-mat-<id>` custom properties (see Theming).

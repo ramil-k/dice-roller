@@ -89,6 +89,35 @@ export function brushCells(x, y, size, grid) {
   return cells;
 }
 
+// Rectangle fill: the cells of the rectangle spanned by two cells [col, row]
+// (either corner first), row-major. `b` is clamped to at most `max` cells
+// per side from `a`, so a stray drag across the whole map stays bounded.
+export const RECT_MAX = 64;
+
+export function rectSpan(a, b, max = RECT_MAX) {
+  const clamp = (from, to) => from + Math.max(-(max - 1), Math.min(max - 1, to - from));
+  const c = clamp(a[0], b[0]);
+  const r = clamp(a[1], b[1]);
+  return { c0: Math.min(a[0], c), c1: Math.max(a[0], c), r0: Math.min(a[1], r), r1: Math.max(a[1], r) };
+}
+
+export function rectCells(a, b, max = RECT_MAX) {
+  const { c0, c1, r0, r1 } = rectSpan(a, b, max);
+  const cells = [];
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) cells.push([c, r]);
+  return cells;
+}
+
+// The edges around that rectangle (edge keys as in nearestEdge): top and
+// bottom 'n' edges, left and right 'w' edges - a room outline in walls.
+export function rectEdges(a, b, max = RECT_MAX) {
+  const { c0, c1, r0, r1 } = rectSpan(a, b, max);
+  const edges = [];
+  for (let c = c0; c <= c1; c++) edges.push([c, r0, 'n'], [c, r1 + 1, 'n']);
+  for (let r = r0; r <= r1; r++) edges.push([c0, r, 'w'], [c1 + 1, r, 'w']);
+  return edges;
+}
+
 // Max pointer distance from a grid line (as a fraction of the cell) at which
 // a wall stroke still lands on that line.
 export const EDGE_SNAP = 0.35;

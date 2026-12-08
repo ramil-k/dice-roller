@@ -2,7 +2,9 @@
 // every pointer/wheel/key event on the map svg and dispatches on the active
 // tool. Modes: idle, panning, pinching, draggingNode, resizingNode (a
 // selected image's handle), drawing, erasing, painting / terrainErasing (the
-// terrain brush and its eraser sweeping grid cells), measuring, placing
+// terrain brush and its eraser sweeping grid cells), terrainRect (the
+// rectangle fill: drag a frame of cells, filled - or with a wall/door, outlined
+// - on release, erased with the secondary button), measuring, placing
 // (armed from the token pool), plus pool drags that start on avatar buttons
 // outside the svg. Locked nodes (canvas-doc isLocked) neither drag, resize nor erase;
 // under the select tool a press on one pans the map, a tap still reports
@@ -21,7 +23,9 @@
 //                                        node; the overlay opens its card
 
 import { screenToWorld, panBy, zoomAt, pinchUpdate } from './viewport.js';
-import { snapTokenOrigin, measure, formatMeasure, brushCells, nearestEdge, EDGE_SNAP } from './grid.js';
+import {
+  snapTokenOrigin, measure, formatMeasure, brushCells, nearestEdge, EDGE_SNAP, cellOf, rectCells, rectEdges,
+} from './grid.js';
 import {
   EXT, getNode, moveNode, removeNode, resizeNode, makeStroke, addNode, nodeKind, isLocked,
   materialLayer, paintCells, eraseCells, paintEdges, eraseEdges, edgesInCells, resolveColor,
@@ -33,7 +37,9 @@ import {
 import { svgEl, el } from './dom.js';
 
 const DRAW_TOOLS = ['pen', 'line', 'rect', 'ellipse'];
-const TERRAIN_TOOLS = ['terrain', 'terrain-erase'];
+const TERRAIN_TOOLS = ['terrain', 'terrain-erase', 'terrain-rect'];
+// the tools whose secondary button erases (see onContextMenu)
+const RIGHT_ERASE_TOOLS = ['terrain', 'terrain-rect'];
 const CLICK_SLOP = 5; // px of pointer travel that still counts as a click
 const PEN_STEP = 2; // min world-px between recorded pen points
 
@@ -157,6 +163,8 @@ export function attachTools(ctx) {
   // one (else nothing, so a wall stroke only lands along the lattice).
   function brushTarget(wp, erase, from = null) {
     const grid = ctx.getGrid();
+    // the rectangle tool hovers a single cell: the corner a drag starts from
+    if (ctx.getTool() === 'terrain-rect') return { cells: brushCells(wp.x, wp.y, 1, grid) };
     const material = ctx.getMaterial();
     if (!erase && materialLayer(material) === 'edge') {
       // mid-stroke, follow the line the pointer is travelling along
@@ -244,6 +252,59 @@ export function attachTools(ctx) {
     for (const id of touched) updateTerrainEl(ctx.refs, doc, id, grid);
   }
 
+  // ---- rectangle fill -------------------------------------------------------
+
+  const cellAt = (wp) => {
+    const { col, row } = cellOf(wp.x, wp.y, ctx.getGrid());
+    return [col, row];
+  };
+
+  // What releasing the frame would change: its cells, or with a wall/door
+  // material the edges around it. Erasing always takes the cells (and the
+  // walls inside them, like the eraser).
+  function rectTarget() {
+    const { a, b, erase } = drag;
+    if (!erase && materialLayer(ctx.getMaterial()) === 'edge') return { edges: rectEdges(a, b) };
+    return { cells: rectCells(a, b) };
+  }
+
+  function startRect(e, erase) {
+    const a = cellAt(worldPoint(e));
+    drag = { erase, a, b: a };
+    setMode('terrainRect');
+    showBrush(ctx.refs, rectTarget(), ctx.getGrid());
+  }
+
+  function updateRect(e) {
+    const b = cellAt(worldPoint(e));
+    if (b[0] === drag.b[0] && b[1] === drag.b[1]) return;
+    drag.b = b;
+    showBrush(ctx.refs, rectTarget(), ctx.getGrid());
+  }
+
+  function finishRect(apply) {
+    const target = apply ? rectTarget() : null;
+    const { erase } = drag;
+    drag = null;
+    setMode('idle');
+    hideBrush(ctx.refs);
+    if (!target) return;
+    const doc = ctx.getDoc();
+    const grid = ctx.getGrid();
+    let changed = false;
+    if (erase) {
+      const walls = edgesInCells(doc, target.cells);
+      changed = eraseCells(doc, target.cells, grid);
+      if (walls.length && eraseEdges(doc, walls, grid)) changed = true;
+    } else if (target.edges) {
+      changed = paintEdges(doc, ctx.getMaterial(), target.edges, grid);
+    } else {
+      changed = paintCells(doc, ctx.getMaterial(), target.cells, grid);
+    }
+    // one commit for the whole frame: one undo step, one sync push
+    if (changed) ctx.commit();
+  }
+
   // ---- resize (selection handles) ------------------------------------------
 
   const boxOf = (node) => ({ x: node.x, y: node.y, width: node.width, height: node.height });
@@ -269,11 +330,11 @@ export function attachTools(ctx) {
     }
     if (mode !== 'idle' && mode !== 'placing') return;
     // the terrain brush erases with the secondary button (see onContextMenu)
-    const terrainRightErase = e.button === 2 && ctx.getTool() === 'terrain' && !spaceHeld;
+    const terrainRightErase = e.button === 2 && RIGHT_ERASE_TOOLS.includes(ctx.getTool()) && !spaceHeld;
     if (e.button !== 0 && e.button !== 1 && !terrainRightErase) return;
     e.preventDefault();
     ctx.svg.setPointerCapture(e.pointerId);
-    if (terrainRightErase) return startPainting(e, true);
+    if (terrainRightErase) return ctx.getTool() === 'terrain-rect' ? startRect(e, true) : startPainting(e, true);
 
     // keyed off placingEntry, not mode: a space-pan can interrupt placing
     // without disarming it
@@ -327,6 +388,7 @@ export function attachTools(ctx) {
 
     if (tool === 'terrain') return startPainting(e, false);
     if (tool === 'terrain-erase') return startPainting(e, true);
+    if (tool === 'terrain-rect') return startRect(e, false);
 
     if (tool === 'ruler') {
       clearTimeout(rulerTimer);
@@ -388,6 +450,8 @@ export function attachTools(ctx) {
       eraseAt(e);
     } else if (mode === 'painting' || mode === 'terrainErasing') {
       paintAt(e);
+    } else if (mode === 'terrainRect') {
+      updateRect(e);
     } else if (mode === 'measuring') {
       const wp = worldPoint(e);
       const label = formatMeasure(measure(drag.ax, drag.ay, wp.x, wp.y, ctx.getGrid()));
@@ -439,6 +503,8 @@ export function attachTools(ctx) {
       setMode('idle');
     } else if (mode === 'painting' || mode === 'terrainErasing') {
       finishPainting(true);
+    } else if (mode === 'terrainRect') {
+      finishRect(true);
     } else if (mode === 'measuring') {
       drag = null;
       setMode('idle');
@@ -470,6 +536,8 @@ export function attachTools(ctx) {
       setMode('idle');
     } else if (mode === 'painting' || mode === 'terrainErasing') {
       finishPainting(false);
+    } else if (mode === 'terrainRect') {
+      finishRect(false);
     } else if (mode === 'panning' || mode === 'erasing') {
       drag = null;
       setMode('idle');
@@ -482,7 +550,7 @@ export function attachTools(ctx) {
 
   // no browser menu where the right button erases terrain
   function onContextMenu(e) {
-    if (ctx.getTool() === 'terrain' || mode === 'terrainErasing') e.preventDefault();
+    if (RIGHT_ERASE_TOOLS.includes(ctx.getTool()) || mode === 'terrainErasing' || mode === 'terrainRect') e.preventDefault();
   }
 
   function onPointerCancel(e) {

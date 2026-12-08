@@ -146,7 +146,7 @@ const LABEL_KEYS = [
   'syncConnections', 'syncCurrent', 'syncNoRooms', 'syncRoomsFailed',
   'syncOutdated', 'syncOffline', 'syncPending',
   'image', 'lock', 'unlock', 'imageRemove', 'fit',
-  'draw', 'terrain', 'terrainBrush', 'terrainErase', 'brush', 'strokeWidth',
+  'draw', 'terrain', 'terrainBrush', 'terrainErase', 'terrainRect', 'brush', 'strokeWidth',
   'sizeThin', 'sizeMedium', 'sizeThick',
   'matWall', 'matDoor', 'matWater', 'matTree', 'matFloor', 'matGrass',
   'matDirt', 'matSand', 'matRoad', 'matRock', 'matLava', 'matIce',
