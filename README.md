@@ -255,7 +255,9 @@ token when it is placed and surface in the initiative tracker.
   takes the material - or, with wall or door picked, the frame's outline
   becomes walls (a room in one drag). The right mouse button erases the
   frame instead; Escape drops it. One frame is one undo step, at most 64
-  cells per side.
+  cells per side. The **rectangle eraser** (`label-terrainrecterase`) does
+  the same erase with the primary button - for touch screens, which have no
+  right button.
   Terrain always paints above attached images and below the ink and the
   tokens, and it never gets selected, dragged or hit by the stroke eraser.
   Material colors are `--bm-mat-<id>` custom properties (see Theming).

@@ -4,7 +4,8 @@
 // selected image's handle), drawing, erasing, painting / terrainErasing (the
 // terrain brush and its eraser sweeping grid cells), terrainRect (the
 // rectangle fill: drag a frame of cells, filled - or with a wall/door, outlined
-// - on release, erased with the secondary button), measuring, placing
+// - on release, erased with the secondary button or the rectangle eraser
+// tool), measuring, placing
 // (armed from the token pool), plus pool drags that start on avatar buttons
 // outside the svg. Locked nodes (canvas-doc isLocked) neither drag, resize nor erase;
 // under the select tool a press on one pans the map, a tap still reports
@@ -37,7 +38,9 @@ import {
 import { svgEl, el } from './dom.js';
 
 const DRAW_TOOLS = ['pen', 'line', 'rect', 'ellipse'];
-const TERRAIN_TOOLS = ['terrain', 'terrain-erase', 'terrain-rect'];
+const TERRAIN_TOOLS = ['terrain', 'terrain-erase', 'terrain-rect', 'terrain-rect-erase'];
+const RECT_TOOLS = ['terrain-rect', 'terrain-rect-erase'];
+const ERASE_TOOLS = ['terrain-erase', 'terrain-rect-erase'];
 // the tools whose secondary button erases (see onContextMenu)
 const RIGHT_ERASE_TOOLS = ['terrain', 'terrain-rect'];
 const CLICK_SLOP = 5; // px of pointer travel that still counts as a click
@@ -164,7 +167,7 @@ export function attachTools(ctx) {
   function brushTarget(wp, erase, from = null) {
     const grid = ctx.getGrid();
     // the rectangle tool hovers a single cell: the corner a drag starts from
-    if (ctx.getTool() === 'terrain-rect') return { cells: brushCells(wp.x, wp.y, 1, grid) };
+    if (RECT_TOOLS.includes(ctx.getTool())) return { cells: brushCells(wp.x, wp.y, 1, grid) };
     const material = ctx.getMaterial();
     if (!erase && materialLayer(material) === 'edge') {
       // mid-stroke, follow the line the pointer is travelling along
@@ -389,6 +392,7 @@ export function attachTools(ctx) {
     if (tool === 'terrain') return startPainting(e, false);
     if (tool === 'terrain-erase') return startPainting(e, true);
     if (tool === 'terrain-rect') return startRect(e, false);
+    if (tool === 'terrain-rect-erase') return startRect(e, true);
 
     if (tool === 'ruler') {
       clearTimeout(rulerTimer);
@@ -402,7 +406,7 @@ export function attachTools(ctx) {
     // hover (no button down): the terrain brush shows its footprint
     if (!pointers.has(e.pointerId)) {
       if (mode === 'idle' && TERRAIN_TOOLS.includes(ctx.getTool()) && !spaceHeld) {
-        previewBrush(worldPoint(e), ctx.getTool() === 'terrain-erase');
+        previewBrush(worldPoint(e), ERASE_TOOLS.includes(ctx.getTool()));
       }
       return;
     }

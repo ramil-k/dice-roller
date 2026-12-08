@@ -58,7 +58,12 @@ export const ICONS = {
   // 010-nature/mountains
   terrain: chikin('20 67 110 81', 'M20.11,147.31,50,101l4.48-1.12,9.67,13.47,2.4-1.31-3.72-10.6L81.41,67l4.48,1.11,44,79.1ZM52.4,106.73l-9.34,14,10-3.68,8.91.82ZM83.25,74.39,74.33,90.92l6,3.31,5.7-3.46,7.71,1.4Z'),
   // rectangle fill: a dashed frame with a filled corner cell
-  'terrain-rect': wrap('<rect x="3.5" y="3.5" width="17" height="17" rx="1" stroke-dasharray="3 2.2"/><rect x="3.5" y="3.5" width="8" height="8" rx="1" fill="currentColor"/>'),
+  // rectangle fill: Chikin's 010-nature/mountains inside a frame of filled
+  // dashes, drawn in the Chikin manner
+  'terrain-rect': filled('0 0 150 150', '<path fill-rule="evenodd" d="M5,5H39V16H16V39H5ZM145,5V39H134V16H111V5ZM145,145H111V134H134V111H145ZM5,145V111H16V134H39V145ZM60,5H90V16H60ZM60,134H90V145H60ZM5,60H16V90H5ZM134,60H145V90H134Z"/><path fill-rule="evenodd" transform="translate(18.00 -6.32) scale(0.76)" d="M20.11,147.31,50,101l4.48-1.12,9.67,13.47,2.4-1.31-3.72-10.6L81.41,67l4.48,1.11,44,79.1ZM52.4,106.73l-9.34,14,10-3.68,8.91.82ZM83.25,74.39,74.33,90.92l6,3.31,5.7-3.46,7.71,1.4Z"/>'),
+  // rectangle erase: terrain-rect with the mountains struck through as in
+  // 'terrain-erase' (own mask id, so the two never share one in the DOM)
+  'terrain-rect-erase': filled('0 0 150 150', '<defs><mask id="bm-strike-rect" maskUnits="userSpaceOnUse" x="0" y="0" width="150" height="190"><rect width="150" height="190" fill="#fff"/><path d="M19,55.5L135,162" stroke="#000" stroke-width="21"/></mask></defs><path fill-rule="evenodd" d="M5,5H39V16H16V39H5ZM145,5V39H134V16H111V5ZM145,145H111V134H134V111H145ZM5,145V111H16V134H39V145ZM60,5H90V16H60ZM60,134H90V145H60ZM5,60H16V90H5ZM134,60H145V90H134Z"/><g transform="translate(18.00 -6.32) scale(0.76)"><path fill-rule="evenodd" mask="url(#bm-strike-rect)" d="M20.11,147.31,50,101l4.48-1.12,9.67,13.47,2.4-1.31-3.72-10.6L81.41,67l4.48,1.11,44,79.1ZM52.4,106.73l-9.34,14,10-3.68,8.91.82ZM83.25,74.39,74.33,90.92l6,3.31,5.7-3.46,7.71,1.4Z"/><path fill-rule="evenodd" d="M22.6,65.7 120.6,155.7 127.4,148.3 29.4,58.3Z"/></g>'),
   // Chikin's 010-nature/mountains, struck through
   'terrain-erase': filled('18 56 114 102', '<defs><mask id="bm-strike" maskUnits="userSpaceOnUse" x="0" y="0" width="150" height="190"><rect width="150" height="190" fill="#fff"/><path d="M19,55.5L135,162" stroke="#000" stroke-width="21"/></mask></defs><path fill-rule="evenodd" mask="url(#bm-strike)" d="M20.11,147.31,50,101l4.48-1.12,9.67,13.47,2.4-1.31-3.72-10.6L81.41,67l4.48,1.11,44,79.1ZM52.4,106.73l-9.34,14,10-3.68,8.91.82ZM83.25,74.39,74.33,90.92l6,3.31,5.7-3.46,7.71,1.4Z"/><path fill-rule="evenodd" d="M22.6,65.7 120.6,155.7 127.4,148.3 29.4,58.3Z"/>'),
 

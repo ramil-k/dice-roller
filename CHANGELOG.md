@@ -7,7 +7,9 @@
   **Fill rectangle** (`label-terrainrect`), fills every cell of a dragged
   frame on release; with wall or door it outlines the frame in walls. The
   right button erases the frame, Escape cancels it, one frame is one undo
-  step (at most 64 cells per side).
+  step (at most 64 cells per side). **Erase rectangle**
+  (`label-terrainrecterase`) clears a dragged frame - fills, overlays and
+  walls inside - with the primary button, so it works on touch screens too.
 
 - Sync rooms: **resuming no longer rolls the room back.** The resume merge
   diffed the local encounter against the room's *current* state, so a
