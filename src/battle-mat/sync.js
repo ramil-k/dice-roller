@@ -16,9 +16,15 @@
 // Room semantics: the room code is the secret. Joining a room (an explicit
 // act, confirmed by the user) adopts the room's state; an empty room is
 // seeded from the local encounter. Resuming the configured room - page load,
-// reconnect, <add-to-battle> - never replaces the local document: the edits
-// made since the last sync (offline, before the server answered) are diffed
-// into the replica and merge with whatever happened in the room meanwhile.
+// reconnect, <add-to-battle> - keeps the edits made since the last sync
+// (offline, before the server answered): the local document is diffed
+// against the *sync base*, the last state of the room this device saw
+// (persisted next to the encounter, see saveSyncBase), and only that
+// difference goes into the replica, merging with whatever happened in the
+// room meanwhile. Never against the room's current state: a device that was
+// away for a week would push its whole week-old document back as "edits",
+// reverting every field changed since and resurrecting removed tokens. A
+// device without a base for the room adopts it (an empty room is seeded).
 // While connected, edits merge live in both directions.
 //
 // Transport: one socket per browser. Sessions talk to the sync hub
@@ -69,7 +75,7 @@ export const DEFAULT_SERVER = 'https://universal.ramilkarimov.me:9443';
 // tab shares its socket, or when the server rejected the version; the
 // screen then asks for a reload. Bump when a bridge change must not coexist
 // with older bridges in one room.
-export const SYNC_CLIENT_VERSION = 3;
+export const SYNC_CLIENT_VERSION = 4;
 export const CLOSE_OUTDATED = 4001;
 
 const LOCAL_ORIGIN = 'battle-mat-local';
@@ -200,6 +206,43 @@ export function saveSyncConfig(cfg, storage = globalThis.localStorage) {
     else storage.setItem(SYNC_KEY, JSON.stringify(cfg));
   } catch {
     // storage unavailable - sync just won't survive a reload
+  }
+}
+
+// ---------------------------------------------------------------------------
+// sync base: { room, doc } in localStorage under `<storageKey>-sync-base` -
+// the plain doc as last synced with `room` (the bridge's snapshot). It must
+// never be newer than the stored encounter, or the resume diff would revert
+// the difference: the session writes the encounter first, then the base.
+
+export const syncBaseKey = (storageKey) => `${storageKey}-sync-base`;
+
+export function loadSyncBase(storageKey, room, storage = globalThis.localStorage) {
+  try {
+    const base = JSON.parse(storage.getItem(syncBaseKey(storageKey)) ?? 'null');
+    return base?.room === room && Array.isArray(base.doc?.nodes) ? base.doc : null;
+  } catch {
+    return null;
+  }
+}
+
+// Returns whether the write succeeded. A failed write (quota) drops the old
+// base too: a stale base is worse than none, which only means adopting.
+export function saveSyncBase(storageKey, room, doc, storage = globalThis.localStorage) {
+  try {
+    storage.setItem(syncBaseKey(storageKey), JSON.stringify({ room, doc }));
+    return true;
+  } catch {
+    clearSyncBase(storageKey, storage);
+    return false;
+  }
+}
+
+export function clearSyncBase(storageKey, storage = globalThis.localStorage) {
+  try {
+    storage.removeItem(syncBaseKey(storageKey));
+  } catch {
+    /* storage unavailable */
   }
 }
 
@@ -446,22 +489,35 @@ const installWake = () => {
   });
 };
 
-// Pure: the merge-on-resume step. `baseline` is the plain doc materialized
-// from the replica as it was when the session caught up; `doc` is the
-// store's document, i.e. that same baseline plus whatever was edited while
-// the room was out of reach. Diffing the two into the Y.Doc re-applies
-// exactly those edits (a deleted-by-peer node is not resurrected, see
-// pushDoc). Returns false - and pushes nothing - when the local doc is empty
-// while the replica is not: an emptied encounter resuming into a live room
-// would otherwise wipe it, and losing a local "clear" is the lesser evil.
-export function mergeLocalEdits(ydoc, doc, baseline, ops) {
-  const localNodes = doc.nodes?.length ?? 0;
-  const replicaNodes = baseline.nodes?.length ?? 0;
-  if (localNodes === 0 && replicaNodes > 0) {
+// Pure: the merge-on-resume step, run once the replica caught up with the
+// room. `base` is the sync base - the plain doc as this device last synced
+// it with the room (loadSyncBase), or null; `doc` is the store's document,
+// i.e. that base plus whatever was edited while the room was out of reach.
+// Diffing the two into the Y.Doc re-applies exactly those edits; a node
+// deleted by a peer meanwhile is in the base but not in the replica and is
+// not resurrected (see pushDoc). Returns false - and pushes nothing - when
+// the room is adopted instead:
+// - no base while the room has content: nothing tells which part of the
+//   local doc is an edit and which is just old, so none of it is pushed;
+//   with an empty room the local encounter seeds it (a freshly created room);
+// - the local doc is empty while the replica is not: an emptied encounter
+//   resuming into a live room would otherwise wipe it, and losing a local
+//   "clear" is the lesser evil.
+export function mergeLocalEdits(ydoc, doc, base, ops) {
+  const replicaNodes = ydoc.getMap('nodes').size;
+  if (!base) {
+    if (hasContent(ydoc)) {
+      ops?.push('no sync base for this room on this device - adopting the room');
+      return false;
+    }
+    pushDoc(ydoc, doc, null, ops);
+    return true;
+  }
+  if ((doc.nodes?.length ?? 0) === 0 && replicaNodes > 0) {
     ops?.push('local doc empty, replica is not - adopting the room instead of wiping it');
     return false;
   }
-  pushDoc(ydoc, doc, baseline, ops);
+  pushDoc(ydoc, doc, base, ops);
   return true;
 }
 
@@ -496,6 +552,13 @@ export function startSync(storageKey = DEFAULT_KEY, { server = DEFAULT_SERVER, r
   sessions.set(storageKey, session);
   store.synced = true; // the room, not other tabs' storage writes, drives this store
 
+  // persist the snapshot as the sync base - after the encounter itself, so
+  // the base on disk is never ahead of the doc it is diffed against
+  const rememberBase = () => {
+    store.flush();
+    saveSyncBase(storageKey, room, session.snapshot);
+  };
+
   const pushNow = () => {
     clearTimeout(session.pushTimer);
     session.pushTimer = null;
@@ -508,6 +571,7 @@ export function startSync(storageKey = DEFAULT_KEY, { server = DEFAULT_SERVER, r
       from: caller(),
     });
     session.snapshot = clone(store.doc);
+    if (ops.length > 0) rememberBase();
   };
 
   const applyRemote = () => {
@@ -523,6 +587,7 @@ export function startSync(storageKey = DEFAULT_KEY, { server = DEFAULT_SERVER, r
       });
       session.snapshot = clone(next);
       store.setDoc(next, { persist: true });
+      rememberBase();
     } finally {
       session.applying = false;
     }
@@ -610,11 +675,11 @@ export function startSync(storageKey = DEFAULT_KEY, { server = DEFAULT_SERVER, r
       if (hasRoom) applyRemote();
       else pushNow();
     } else {
-      // resume: the replica is the baseline, the store carries it plus the
-      // edits made since; diff those in, then materialize the merge
-      const baseline = materializeDoc(ydoc, { viewport: store.doc[EXT]?.viewport });
-      const merged = mergeLocalEdits(ydoc, store.doc, baseline, ops);
-      dlog('sync', `first sync with room ${room} (resume): ${merged ? `${ops.length} local op(s) merged` : 'adopted the room'}`, { ops });
+      // resume: the store carries the sync base plus the edits made since;
+      // diff those in, then materialize the merge
+      const base = loadSyncBase(storageKey, room);
+      const merged = mergeLocalEdits(ydoc, store.doc, base, ops);
+      dlog('sync', `first sync with room ${room} (resume, ${base ? 'with' : 'no'} sync base): ${merged ? `${ops.length} local op(s) merged` : 'adopted the room'}`, { ops });
       applyRemote();
     }
     session.ready = true;
@@ -698,7 +763,10 @@ export function stopSync(storageKey = DEFAULT_KEY, { forget = true } = {}) {
     // any cursors and focus rings it drew
     window.dispatchEvent(new CustomEvent(AWARENESS_EVENT, { detail: { key: storageKey, states: [] } }));
   }
-  if (forget) saveSyncConfig(null);
+  if (forget) {
+    saveSyncConfig(null);
+    clearSyncBase(storageKey);
+  }
   emitStatus(storageKey, null);
 }
 

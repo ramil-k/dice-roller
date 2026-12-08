@@ -10,10 +10,13 @@ import {
   hasContent,
   imageUrl,
   isDataImage,
+  loadSyncBase,
   materializeDoc,
   mergeLocalEdits,
   parseRoomHash,
   pushDoc,
+  saveSyncBase,
+  syncBaseKey,
 } from '../src/battle-mat/sync.js';
 
 const sampleDoc = () => {
@@ -209,7 +212,7 @@ describe('battle-mat sync bridge', () => {
   });
 });
 
-describe('resume merge (the room never replaces the local document)', () => {
+describe('resume merge (local edits since the sync base go into the room)', () => {
   // the room as it evolved while this tab was away: a peer moved tok-b and
   // removed img-map (a replica of what the tab last synced, not a rebuild)
   const roomAfterOffline = (synced) => {
@@ -265,6 +268,101 @@ describe('resume merge (the room never replaces the local document)', () => {
     expect(mergeLocalEdits(ydoc, sampleDoc(), baseline)).toBe(true);
     expect(ydoc.getMap('nodes').size).toBe(3);
     expect(ydoc.getMap('meta').get('grid.cellSize')).toBe(50);
+  });
+
+  it('seeds an empty room without a sync base too', () => {
+    const ydoc = new Y.Doc();
+    expect(mergeLocalEdits(ydoc, sampleDoc(), null)).toBe(true);
+    expect(ydoc.getMap('nodes').size).toBe(3);
+  });
+
+  // The rollback seen in the rooms: a device last in the room a week ago
+  // resumes with its week-old encounter. The room moved on meanwhile - a
+  // token was hurt, another one renamed and then removed.
+  const roomMovedOn = () => {
+    const ydoc = new Y.Doc();
+    pushDoc(ydoc, sampleDoc(), null);
+    const stale = materializeDoc(ydoc); // what the away device last saw
+    const later = structuredClone(stale);
+    later.nodes.find((n) => n.id === 'tok-a')[EXT].hp = 2;
+    later.nodes.find((n) => n.id === 'tok-b')[EXT].name = 'Goblin boss';
+    pushDoc(ydoc, later, stale);
+    const removed = structuredClone(later);
+    removed.nodes = removed.nodes.filter((n) => n.id !== 'tok-b');
+    pushDoc(ydoc, removed, later);
+    return { ydoc, stale };
+  };
+
+  it('does not revert the room from a device that was away', () => {
+    const { ydoc, stale } = roomMovedOn();
+    const ops = [];
+    const before = Y.encodeStateVector(ydoc);
+    expect(mergeLocalEdits(ydoc, structuredClone(stale), stale, ops)).toBe(true);
+    expect(ops).toEqual(['node tok-b removed remotely - not re-added']);
+    expect(Y.encodeStateVector(ydoc)).toEqual(before); // nothing written
+    const room = materializeDoc(ydoc);
+    expect(room.nodes.map((n) => n.id)).not.toContain('tok-b');
+    expect(room.nodes.find((n) => n.id === 'tok-a')[EXT].hp).toBe(2);
+  });
+
+  it('keeps the away device\'s own edits on a field the room did not touch', () => {
+    const { ydoc, stale } = roomMovedOn();
+    const local = structuredClone(stale);
+    local.nodes.find((n) => n.id === 'tok-a').x = 640;
+    expect(mergeLocalEdits(ydoc, local, stale)).toBe(true);
+    const room = materializeDoc(ydoc);
+    const a = room.nodes.find((n) => n.id === 'tok-a');
+    expect(a.x).toBe(640);
+    expect(a[EXT].hp).toBe(2);
+    expect(room.nodes.map((n) => n.id)).not.toContain('tok-b');
+  });
+
+  it('adopts a room with content when there is no sync base', () => {
+    const { ydoc, stale } = roomMovedOn();
+    const ops = [];
+    expect(mergeLocalEdits(ydoc, structuredClone(stale), null, ops)).toBe(false);
+    expect(ops).toHaveLength(1);
+    const room = materializeDoc(ydoc);
+    expect(room.nodes.map((n) => n.id)).not.toContain('tok-b');
+    expect(room.nodes.find((n) => n.id === 'tok-a')[EXT].hp).toBe(2);
+  });
+});
+
+describe('sync base storage', () => {
+  const memoryStorage = () => {
+    const data = new Map();
+    return {
+      getItem: (k) => (data.has(k) ? data.get(k) : null),
+      setItem: (k, v) => data.set(k, String(v)),
+      removeItem: (k) => data.delete(k),
+      data,
+    };
+  };
+
+  it('returns the base saved for the same room only', () => {
+    const storage = memoryStorage();
+    const doc = sampleDoc();
+    expect(saveSyncBase('enc', 'brave-otter-4821', doc, storage)).toBe(true);
+    expect(loadSyncBase('enc', 'brave-otter-4821', storage)).toEqual(JSON.parse(JSON.stringify(doc)));
+    expect(loadSyncBase('enc', 'other-room-0000', storage)).toBe(null);
+    expect(loadSyncBase('other-enc', 'brave-otter-4821', storage)).toBe(null);
+  });
+
+  it('drops the old base when a write fails', () => {
+    const storage = memoryStorage();
+    saveSyncBase('enc', 'brave-otter-4821', sampleDoc(), storage);
+    storage.setItem = () => {
+      throw new Error('QuotaExceededError');
+    };
+    expect(saveSyncBase('enc', 'brave-otter-4821', sampleDoc(), storage)).toBe(false);
+    expect(storage.data.has(syncBaseKey('enc'))).toBe(false);
+    expect(loadSyncBase('enc', 'brave-otter-4821', storage)).toBe(null);
+  });
+
+  it('ignores a corrupt base', () => {
+    const storage = memoryStorage();
+    storage.setItem(syncBaseKey('enc'), '{not json');
+    expect(loadSyncBase('enc', 'brave-otter-4821', storage)).toBe(null);
   });
 });
 

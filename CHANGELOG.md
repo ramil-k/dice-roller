@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Sync rooms: **resuming no longer rolls the room back.** The resume merge
+  diffed the local encounter against the room's *current* state, so a
+  device that had been away (a player's phone, a second laptop) pushed its
+  old encounter back as fresh edits: every field changed since reverted and
+  removed tokens came back, each time such a device opened the battle
+  screen. The local encounter is now diffed against the **sync base** - the
+  room as this browser last synced it, stored in `localStorage` as
+  `<storage-key>-sync-base` (written after the encounter, cleared on
+  leaving the room). No base for the room - the room is adopted, an empty
+  room is still seeded from the local encounter.
+  Bridge version 4: the server's `MIN_CLIENT_VERSION` goes to 4 with it, so
+  tabs still running the old merge are closed and asked to reload.
+
 - Sync rooms: **seamless reconnects**. One WebSocket per browser - the sync
   hub (room replica, socket, IndexedDB copy, presence keep-alive) runs in a
   `SharedWorker` reached through a same-origin shim (`<battle-toolbar

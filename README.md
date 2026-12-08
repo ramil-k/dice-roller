@@ -345,9 +345,15 @@ amber. When the server is back, those edits merge into the room and the
 room's changes merge into the map - nothing is replaced. The same holds for
 resuming a room after a reload or an `<add-to-battle>` click that could not
 reach the server in time: the edits made since the last sync are diffed
-into the room (a node a peer deleted meanwhile stays deleted). One guard:
-an encounter emptied while offline does not wipe a room that still has
-content - the room wins then.
+into the room (a node a peer deleted meanwhile stays deleted). "Since the
+last sync" is measured against the **sync base** - the room as this
+browser last saw it, kept next to the encounter in `localStorage` under
+`<storage-key>-sync-base` - never against the room's current state, so a
+device that was away for days does not push its old encounter back over
+the room. Without a base for the room (first resume after an update,
+storage full) the room is adopted as it is; an empty room is seeded from
+the local encounter. One more guard: an encounter emptied while offline
+does not wipe a room that still has content - the room wins then.
 
 **One connection per browser.** Every tab of the site shares one WebSocket:
 the sync hub (room replica, socket, IndexedDB copy, presence keep-alive)
@@ -832,7 +838,7 @@ roll(poolToParsed([20, 6, 6], 2)); // build a roll from a pool of die sizes
   `canvas-doc.js`, `grid.js`, `viewport.js`, `combat.js` (turn order plus
   `addCombatant`), `registry.js`, `store.js` (the shared per-key encounter store).
 - `index.html` — live demo with several formulas and a roll-event log.
-- `test/` — Vitest suites: dice logic, geometry, regularity, the pure battle-mat modules, the sync bridge (plain doc ↔ Y.Doc round-trip, concurrent merges, resume merge, invite-link parsing) and the sync hub (tabs over MessageChannel, a fake socket for offline / reconnect / version rejection).
+- `test/` — Vitest suites: dice logic, geometry, regularity, the pure battle-mat modules, the sync bridge (plain doc ↔ Y.Doc round-trip, concurrent merges, resume merge against the sync base, invite-link parsing), a resume end to end (startSync over the in-page hub with a fake socket) and the sync hub (tabs over MessageChannel, a fake socket for offline / reconnect / version rejection).
 
 ## Browser support
 
